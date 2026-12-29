@@ -5,12 +5,16 @@
 #include <functional>
 
 class MinecraftInstance;
+class QPalette;
 class QHBoxLayout;
 class QLabel;
 class QPushButton;
 class QStackedWidget;
 class QVBoxLayout;
 class GlassButton;
+
+// Appended to every theme so that all windows share the glass look.
+QString liquidStyleSheet(const QPalette& palette);
 
 // Sidebar + Home page around the existing instance view. Holds no game logic:
 // every control forwards to a callback that MainWindow wires to its own slots.

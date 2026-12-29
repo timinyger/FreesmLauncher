@@ -19,6 +19,7 @@
 
 #include "Application.h"
 #include "InstanceList.h"
+#include "settings/SettingsObject.h"
 #include "icons/IconList.h"
 #include "minecraft/Component.h"
 #include "minecraft/MinecraftInstance.h"
@@ -57,6 +58,19 @@ class GlassPanel : public QFrame {
     }
 };
 
+// Only one-colour glyphs can be recoloured; full-colour icon themes are left as they are.
+bool isMonochrome(const QIcon& icon)
+{
+    const QImage image = icon.pixmap(20, 20).toImage();
+    for (int y = 0; y < image.height(); y++)
+        for (int x = 0; x < image.width(); x++) {
+            const QColor color = image.pixelColor(x, y);
+            if (color.alpha() > 128 && color.hsvSaturation() > 60)
+                return false;
+        }
+    return true;
+}
+
 QLabel* label(const QString& text, const char* role)
 {
     auto l = new QLabel(text);
@@ -65,7 +79,68 @@ QLabel* label(const QString& text, const char* role)
     l->setTextFormat(Qt::PlainText);
     return l;
 }
+
+// The interface translations are downloaded from upstream and do not know the new strings.
+QString say(const char* english, const char* russian)
+{
+    const auto language = APPLICATION->settings()->get("Language").toString();
+    return language.startsWith("ru") ? QString::fromUtf8(russian) : QString::fromLatin1(english);
+}
 }  // namespace
+
+QString liquidStyleSheet(const QPalette& palette)
+{
+    const bool dark = palette.color(QPalette::Window).lightness() < 128;
+    QString css = R"(
+QDialog, QMainWindow { background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 @top, stop:0.55 @mid, stop:1 @end); }
+QAbstractItemView { selection-background-color: @accent; selection-color: white; }
+QMenuBar, QStatusBar, QToolBar { background: transparent; border: none; }
+QToolBar { spacing: 4px; padding: 6px; }
+QMenuBar::item { padding: 4px 10px; border-radius: 8px; background: transparent; }
+QMenuBar::item:selected { background: @hover; }
+QMenu { background: @solid; border: 1px solid @rim; border-radius: 10px; padding: 6px; }
+QMenu::item { padding: 6px 24px; border-radius: 7px; }
+QMenu::item:selected { background: @accent; color: white; }
+QPushButton, QToolButton { background: @glass; border: 1px solid @rim; border-radius: 10px; padding: 6px 14px; }
+QToolButton { padding: 5px 8px; }
+QPushButton:hover, QToolButton:hover { background: @hover; }
+QPushButton:pressed, QToolButton:pressed, QPushButton:checked, QToolButton:checked { background: @accent; color: white; }
+QPushButton:default { border: 1px solid @accent; }
+QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox, QPlainTextEdit, QTextEdit, QTextBrowser {
+    background: @field; border: 1px solid @rim; border-radius: 9px; padding: 4px 8px; }
+QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus { border: 1px solid @accent; }
+QComboBox QAbstractItemView { background: @solid; }
+QTreeView, QListView, QTableView, QScrollArea { background: @field; border: 1px solid @rim; border-radius: 12px; }
+QScrollArea > QWidget > QWidget { background: transparent; }
+QHeaderView, QHeaderView::section { background: transparent; border: none; padding: 5px; }
+QTabWidget::pane { background: @glass; border: 1px solid @rim; border-radius: 14px; }
+QTabBar::tab { background: transparent; padding: 7px 16px; border-radius: 9px; margin: 2px; }
+QTabBar::tab:selected { background: @hover; }
+QGroupBox { background: @glass; border: 1px solid @rim; border-radius: 12px; margin-top: 18px; padding-top: 8px; }
+QGroupBox::title { subcontrol-origin: margin; left: 12px; }
+QProgressBar { background: @field; border: none; border-radius: 6px; text-align: center; }
+QProgressBar::chunk { background: @accent; border-radius: 6px; }
+QScrollBar:vertical { background: transparent; width: 10px; }
+QScrollBar:horizontal { background: transparent; height: 10px; }
+QScrollBar::handle { background: @rim; border-radius: 4px; min-height: 30px; min-width: 30px; margin: 1px; }
+QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }
+QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
+)";
+    const std::pair<const char*, const char*> colors[] = {
+        { "@top", dark ? "#26345c" : "#dce6ff" },
+        { "@mid", dark ? "#1b2238" : "#eef1f8" },
+        { "@end", dark ? "#173a40" : "#d8f1ec" },
+        { "@solid", dark ? "#252b40" : "#f7f8fc" },
+        { "@glass", dark ? "rgba(255,255,255,22)" : "rgba(255,255,255,150)" },
+        { "@hover", dark ? "rgba(255,255,255,48)" : "rgba(255,255,255,235)" },
+        { "@field", dark ? "rgba(8,12,26,90)" : "rgba(255,255,255,175)" },
+        { "@rim", dark ? "rgba(255,255,255,55)" : "rgba(60,70,110,55)" },
+        { "@accent", "#1f7cf0" },
+    };
+    for (const auto& [key, value] : colors)
+        css.replace(QLatin1String(key), QLatin1String(value));
+    return css;
+}
 
 // Capsule button with animated hover and press; "primary" is tinted.
 class GlassButton : public QPushButton {
@@ -128,7 +203,17 @@ class GlassButton : public QPushButton {
         p.setPen(m_primary ? Qt::white : palette().color(QPalette::WindowText));
         QRectF content = r.adjusted(16, 0, -16, 0);
         if (!icon().isNull()) {
-            icon().paint(&p, QRect(int(content.left()), int(content.center().y()) - 10, 20, 20));
+            const QRect spot(int(content.left()), int(content.center().y()) - 10, 20, 20);
+            if (m_flat && isMonochrome(icon())) {
+                QPixmap glyph = icon().pixmap(spot.size(), devicePixelRatioF());
+                QPainter tint(&glyph);
+                tint.setCompositionMode(QPainter::CompositionMode_SourceIn);
+                tint.fillRect(glyph.rect(), palette().color(QPalette::WindowText));
+                tint.end();
+                p.drawPixmap(spot, glyph);
+            } else {
+                icon().paint(&p, spot);
+            }
             content.adjust(30, 0, 0, 0);
         }
         p.drawText(content, (m_flat ? Qt::AlignLeft : Qt::AlignHCenter) | Qt::AlignVCenter,
@@ -165,15 +250,15 @@ LiquidShell::LiquidShell(QWidget* instancesPage, Actions actions, QWidget* paren
         nav->addWidget(b);
         return b;
     };
-    m_homeNav = add(tr("Home"), "news");
-    m_instancesNav = add(tr("Instances"), "viewfolder");
+    m_homeNav = add(say("Home", "Главная"), "news");
+    m_instancesNav = add(say("Instances", "Сборки"), "viewfolder");
     for (auto b : { m_homeNav, m_instancesNav })
         b->setCheckable(true);
-    auto downloads = add(tr("Downloads"), "new");
-    auto mods = add(tr("Mods"), "loadermods");
+    auto downloads = add(say("Downloads", "Загрузки"), "new");
+    auto mods = add(say("Mods", "Моды"), "loadermods");
     nav->addStretch();
-    auto settings = add(tr("Settings"), "settings");
-    auto accounts = add(tr("Accounts"), "accounts");
+    auto settings = add(say("Settings", "Настройки"), "settings");
+    auto accounts = add(say("Accounts", "Аккаунты"), "accounts");
     connect(m_homeNav, &QPushButton::clicked, this, [this] { showPage(0); });
     connect(m_instancesNav, &QPushButton::clicked, this, [this] { showPage(1); });
     connect(downloads, &QPushButton::clicked, this, [this] { m_actions.addInstance(); });
@@ -202,7 +287,7 @@ LiquidShell::LiquidShell(QWidget* instancesPage, Actions actions, QWidget* paren
     info->addWidget(m_lastRun = label({}, "secondary"));
     info->addStretch();
     h->addLayout(info, 1);
-    m_play = new GlassButton(tr("Play"), true);
+    m_play = new GlassButton(say("Play", "Играть"), true);
     m_play->setMinimumWidth(150);
     connect(m_play, &QPushButton::clicked, this, [this] {
         if (m_actions.current())
@@ -213,17 +298,17 @@ LiquidShell::LiquidShell(QWidget* instancesPage, Actions actions, QWidget* paren
     h->addWidget(m_play, 0, Qt::AlignBottom);
     page->addWidget(hero);
 
-    page->addWidget(label(tr("Recently played"), "heading"));
+    page->addWidget(label(say("Recently played", "Недавние"), "heading"));
     m_recent = new QHBoxLayout;
     page->addLayout(m_recent);
 
     auto newsPanel = new GlassPanel;
     auto n = new QVBoxLayout(newsPanel);
     n->setContentsMargins(20, 16, 20, 16);
-    n->addWidget(label(tr("News"), "heading"));
+    n->addWidget(label(say("News", "Новости"), "heading"));
     m_news = new QVBoxLayout;
     n->addLayout(m_news);
-    auto more = new GlassButton(tr("All news"));
+    auto more = new GlassButton(say("All news", "Все новости"));
     connect(more, &QPushButton::clicked, this, [this] { m_actions.moreNews(); });
     n->addWidget(more, 0, Qt::AlignLeft);
     page->addWidget(newsPanel);
@@ -263,9 +348,9 @@ void LiquidShell::showPage(int index)
 void LiquidShell::refresh()
 {
     auto current = m_actions.current();
-    m_play->setText(!current ? tr("Create instance") : current->isRunning() ? tr("Running") : tr("Play"));
+    m_play->setText(!current ? say("Create instance", "Создать сборку") : current->isRunning() ? say("Running", "Запущено") : say("Play", "Играть"));
     m_play->setEnabled(!current || (current->canLaunch() && !current->isRunning()));
-    m_title->setText(current ? current->name() : tr("No instance selected"));
+    m_title->setText(current ? current->name() : say("No instance selected", "Сборка не выбрана"));
     m_icon->setPixmap(current ? APPLICATION->icons()->getIcon(current->iconKey()).pixmap(112, 112) : APPLICATION->logo().pixmap(112, 112));
 
     QString details, lastRun;
@@ -295,8 +380,8 @@ void LiquidShell::refresh()
         }
         details = "Minecraft " + versionOf("net.minecraft") + ", " + loader;
         lastRun = current->lastLaunch() > 0
-                      ? tr("Last played %1").arg(QLocale().toString(QDateTime::fromMSecsSinceEpoch(current->lastLaunch()), QLocale::ShortFormat))
-                      : tr("Not played yet");
+                      ? say("Last played %1", "Последний запуск: %1").arg(QLocale().toString(QDateTime::fromMSecsSinceEpoch(current->lastLaunch()), QLocale::ShortFormat))
+                      : say("Not played yet", "Ещё не запускалась");
     }
     m_details->setText(details);
     m_lastRun->setText(lastRun);
@@ -319,7 +404,7 @@ void LiquidShell::refresh()
         m_recent->addWidget(b, 1);
     }
     if (played.isEmpty())
-        m_recent->addWidget(label(tr("Instances you launch will appear here."), "secondary"));
+        m_recent->addWidget(label(say("Instances you launch will appear here.", "Здесь появятся запущенные сборки."), "secondary"));
 }
 
 void LiquidShell::setNews(const QList<News>& news)
@@ -335,7 +420,7 @@ void LiquidShell::setNews(const QList<News>& news)
         m_news->addWidget(l);
     }
     if (news.isEmpty())
-        m_news->addWidget(label(tr("No news loaded."), "secondary"));
+        m_news->addWidget(label(say("No news loaded.", "Новости не загружены."), "secondary"));
 }
 
 void LiquidShell::applyStyle()

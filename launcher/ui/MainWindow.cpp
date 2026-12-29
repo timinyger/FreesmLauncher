@@ -45,6 +45,7 @@
 #include "MainWindow.h"
 #include "ui/liquid/LiquidShell.h"
 #include <QScopeGuard>
+#include <QTimer>
 #include "ui_MainWindow.h"
 
 #include <QDir>
@@ -598,7 +599,7 @@ void MainWindow::showInstanceContextMenu(const QPoint& pos)
 void MainWindow::updateMainToolBar()
 {
     ui->menuBar->setVisible(APPLICATION->settings()->get("MenuBarInsteadOfToolBar").toBool());
-    ui->mainToolBar->setVisible(ui->menuBar->isNativeMenuBar() || !APPLICATION->settings()->get("MenuBarInsteadOfToolBar").toBool());
+    ui->mainToolBar->setVisible(!m_shell && (ui->menuBar->isNativeMenuBar() || !APPLICATION->settings()->get("MenuBarInsteadOfToolBar").toBool()));
 }
 
 void MainWindow::updateLaunchButton()
@@ -1904,8 +1905,11 @@ void MainWindow::installLiquidShell()
     a.instancesShown = [this](bool shown) { ui->instanceToolBar->setVisible(shown); };
 
     // the toolbars give way to the sidebar; every command stays in the menu bar
-    ui->mainToolBar->hide();
-    ui->newsToolBar->hide();
+    // queued: the saved window state is restored after construction and would show them again
+    QTimer::singleShot(0, this, [this] {
+        ui->mainToolBar->hide();
+        ui->newsToolBar->hide();
+    });
     ui->menuBar->setVisible(true);
 
     m_shell = new LiquidShell(takeCentralWidget(), a, this);
