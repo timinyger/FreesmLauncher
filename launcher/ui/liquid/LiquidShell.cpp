@@ -272,7 +272,7 @@ void LiquidShell::refresh()
     if (current) {
         auto profile = current->getPackProfile();
         if (!profile->getComponent("net.minecraft"))
-            profile->reload(Net::Mode::Offline);
+            (void)profile->reload(Net::Mode::Offline);
         // cachedVersion is only filled in once metadata has been resolved
         auto versionOf = [profile](const QString& uid) {
             auto component = profile->getComponent(uid);
