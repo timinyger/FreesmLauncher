@@ -43,6 +43,8 @@
 #include "FileSystem.h"
 
 #include "MainWindow.h"
+#include "ui/liquid/LiquidShell.h"
+#include <QScopeGuard>
 #include "ui_MainWindow.h"
 
 #include <QDir>
@@ -428,6 +430,8 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
     view->setFocus();
 
     retranslateUi();
+
+    installLiquidShell();
 }
 
 // macOS always has a native menu bar, so these fixes are not applicable
@@ -1700,6 +1704,10 @@ void MainWindow::startTask(Task* task)
 
 void MainWindow::instanceChanged(const QModelIndex& current, [[maybe_unused]] const QModelIndex& previous)
 {
+    auto refreshHome = qScopeGuard([this] {
+        if (m_shell)
+            m_shell->refresh();
+    });
     if (!current.isValid()) {
         APPLICATION->settings()->set("SelectedInstance", QString());
         selectionBad();
@@ -1752,6 +1760,10 @@ void MainWindow::instanceDataChanged(const QModelIndex& topLeft, const QModelInd
 
 void MainWindow::selectionBad()
 {
+    auto refreshHome = qScopeGuard([this] {
+        if (m_shell)
+            m_shell->refresh();
+    });
     // start by reseting everything...
     m_selectedInstance = nullptr;
     m_statusLeft->setText(tr("No instance selected"));
@@ -1826,6 +1838,10 @@ void MainWindow::setInstanceActionsEnabled(bool enabled)
 
 void MainWindow::refreshCurrentInstance()
 {
+    auto refreshHome = qScopeGuard([this] {
+        if (m_shell)
+            m_shell->refresh();
+    });
     auto current = view->selectionModel()->currentIndex();
     instanceChanged(current, current);
 }
@@ -1867,4 +1883,43 @@ void MainWindow::handleInstanceRename(const QString& before, const QString& afte
     if (syncGroup) {
         APPLICATION->instances()->setInstanceGroup(newID, origGroup);
     }
+}
+
+void MainWindow::installLiquidShell()
+{
+    LiquidShell::Actions a;
+    a.current = [this]() -> MinecraftInstance* { return m_selectedInstance; };
+    a.select = [this](const QString& id) { setSelectedInstanceById(id); };
+    a.launch = [this] { on_actionLaunchInstance_triggered(); };
+    a.addInstance = [this] { on_actionAddInstance_triggered(); };
+    a.mods = [this] {
+        if (m_selectedInstance)
+            APPLICATION->showInstanceWindow(m_selectedInstance, "mods");
+        else
+            on_actionAddInstance_triggered();
+    };
+    a.settings = [this] { on_actionSettings_triggered(); };
+    a.accounts = [this] { on_actionManageAccounts_triggered(); };
+    a.moreNews = [this] { newsButtonClicked(); };
+    a.instancesShown = [this](bool shown) { ui->instanceToolBar->setVisible(shown); };
+
+    // the toolbars give way to the sidebar; every command stays in the menu bar
+    ui->mainToolBar->hide();
+    ui->newsToolBar->hide();
+    ui->menuBar->setVisible(true);
+
+    m_shell = new LiquidShell(takeCentralWidget(), a, this);
+    setCentralWidget(m_shell);
+    connect(APPLICATION->instances(), &InstanceList::instancesChanged, m_shell, &LiquidShell::refresh);
+    if (m_newsChecker) {
+        auto updateNews = [this] {
+            QList<LiquidShell::News> news;
+            for (const auto& entry : m_newsChecker->getNewsEntries())
+                news.append({ entry->title, entry->link });
+            m_shell->setNews(news);
+        };
+        connect(m_newsChecker.get(), &NewsChecker::newsLoaded, m_shell, updateNews);
+        updateNews();
+    }
+    m_shell->refresh();
 }
