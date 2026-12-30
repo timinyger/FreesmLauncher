@@ -58,6 +58,7 @@ class MinecraftLauncher;
 class BaseProfilerFactory;
 class InstanceView;
 class KonamiCode;
+class LiquidShell;
 class InstanceTask;
 
 namespace Ui {
@@ -260,4 +261,8 @@ class MainWindow : public QMainWindow {
 
     // managed by the application object
     Task* m_versionLoadTask = nullptr;
+
+   private:
+    void installLiquidShell();
+    LiquidShell* m_shell = nullptr;
 };

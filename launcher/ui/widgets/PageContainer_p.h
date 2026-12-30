@@ -87,6 +87,7 @@ class PageView : public QListView {
     PageView(QWidget* parent = 0) : QListView(parent)
     {
         setSizePolicy(QSizePolicy::MinimumExpanding, QSizePolicy::Expanding);
+        setObjectName("PageView");  // for the style sheet; the class has no meta object
         setItemDelegate(new PageViewDelegate(this));
         setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     }

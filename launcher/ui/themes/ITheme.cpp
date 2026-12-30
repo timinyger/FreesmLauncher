@@ -39,13 +39,24 @@
 #include "Application.h"
 #include "HintOverrideProxyStyle.h"
 #include "rainbow.h"
+#include "ui/liquid/LiquidShell.h"
 
 void ITheme::apply(bool)
 {
     APPLICATION->setStyleSheet(QString());
     QApplication::setStyle(new HintOverrideProxyStyle(QStyleFactory::create(qtTheme())));
-    QApplication::setPalette(colorScheme());
-    APPLICATION->setStyleSheet(appStyleSheet());
+    QPalette colors = colorScheme();
+    const bool dark = colors.color(QPalette::Window).lightness() < 128;
+    if (dark) {
+        colors.setColor(QPalette::Window, QColor("#101418"));
+        colors.setColor(QPalette::Base, QColor("#1b2025"));
+        colors.setColor(QPalette::AlternateBase, QColor("#222930"));
+        colors.setColor(QPalette::Button, QColor("#2a3138"));
+    }
+    colors.setColor(QPalette::Highlight, QColor(dark ? "#cfe9d8" : "#2f5d45"));
+    colors.setColor(QPalette::HighlightedText, QColor(dark ? "#101418" : "#ffffff"));
+    QApplication::setPalette(colors);
+    APPLICATION->setStyleSheet(liquidStyleSheet(colors));
     QDir::setSearchPaths("theme", searchPaths());
 }
 
