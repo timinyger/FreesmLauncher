@@ -44,6 +44,7 @@
 
 #include "MainWindow.h"
 #include "ui/liquid/LiquidShell.h"
+#include "ui/liquid/TitleBar.h"
 #include <QScopeGuard>
 #include <QTimer>
 #include "ui_MainWindow.h"
@@ -1911,6 +1912,7 @@ void MainWindow::installLiquidShell()
         ui->newsToolBar->hide();
     });
     ui->menuBar->setVisible(true);
+    installGlassTitleBar(this);
 
     m_shell = new LiquidShell(takeCentralWidget(), a, this);
     setCentralWidget(m_shell);

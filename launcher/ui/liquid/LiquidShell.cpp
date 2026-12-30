@@ -118,6 +118,18 @@ QTabBar::tab { background: transparent; padding: 7px 16px; border-radius: 9px; m
 QTabBar::tab:selected { background: @hover; }
 QGroupBox { background: @glass; border: 1px solid @rim; border-radius: 12px; margin-top: 18px; padding-top: 8px; }
 QGroupBox::title { subcontrol-origin: margin; left: 12px; }
+QListView#PageView { background: @glass; border: 1px solid @rim; border-radius: 16px; padding: 4px; outline: none; }
+QListView#PageView::item { background: transparent; border: none; border-radius: 10px; padding: 7px; margin: 2px; }
+QListView#PageView::item:hover { background: @hover; }
+QListView#PageView::item:selected { background: @accent; color: white; }
+QRadioButton::indicator, QCheckBox::indicator, QAbstractItemView::indicator {
+    width: 14px; height: 14px; background: @field; border: 1px solid @rim; }
+QRadioButton::indicator { border-radius: 8px; }
+QCheckBox::indicator, QAbstractItemView::indicator { border-radius: 4px; }
+QCheckBox::indicator:checked, QAbstractItemView::indicator:checked { background: @accent; border: 1px solid white; }
+QRadioButton::indicator:checked { width: 6px; height: 6px; background: white; border: 5px solid @accent; }
+QComboBox::drop-down { border: none; width: 22px; }
+QToolButton::menu-button { border: none; border-left: 1px solid @rim; width: 18px; }
 QProgressBar { background: @field; border: none; border-radius: 6px; text-align: center; }
 QProgressBar::chunk { background: @accent; border-radius: 6px; }
 QScrollBar:vertical { background: transparent; width: 10px; }

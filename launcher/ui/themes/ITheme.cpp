@@ -45,8 +45,17 @@ void ITheme::apply(bool)
 {
     APPLICATION->setStyleSheet(QString());
     QApplication::setStyle(new HintOverrideProxyStyle(QStyleFactory::create(qtTheme())));
-    QApplication::setPalette(colorScheme());
-    APPLICATION->setStyleSheet(appStyleSheet() + liquidStyleSheet(colorScheme()));
+    QPalette colors = colorScheme();
+    if (colors.color(QPalette::Window).lightness() < 128) {
+        colors.setColor(QPalette::Window, QColor("#1b2238"));
+        colors.setColor(QPalette::Base, QColor("#1f2740"));
+        colors.setColor(QPalette::AlternateBase, QColor("#252e4a"));
+        colors.setColor(QPalette::Button, QColor("#2a3350"));
+    }
+    colors.setColor(QPalette::Highlight, QColor("#1f7cf0"));
+    colors.setColor(QPalette::HighlightedText, Qt::white);
+    QApplication::setPalette(colors);
+    APPLICATION->setStyleSheet(liquidStyleSheet(colors));
     QDir::setSearchPaths("theme", searchPaths());
 }
 
